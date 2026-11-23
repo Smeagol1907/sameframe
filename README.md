@@ -18,7 +18,7 @@ Watch parties are for people who are far apart, and people who are far apart oft
 ## Try it in 60 seconds
 
 1. Open the demo, press **Start a watch party**, and enter a name.
-2. Open the room link in a second browser (or send it to a friend) and join with another name.
+2. Open the room link in a second tab or browser (or send it to a friend) and join with another name. Each tab is its own viewer.
 3. In one window set **🌐 Translate to** your language. Write in another language from the other window: the message appears with its translation and a badge showing where the AI ran, **🔒 on-device** or **☁️ cloud**.
 4. Tick **🙈 Hide spoilers** and write "the bird dies at the end": the message is blurred until you press *show*.
 5. Press **🕐 What did I miss?** for a three-bullet summary of the chat.
