@@ -23,7 +23,7 @@ Watch parties are for people who are far apart, and people who are far apart oft
 4. Tick **🙈 Hide spoilers** and write "the bird dies at the end": the message is blurred until you press *show*.
 5. Press **🕐 What did I miss?** for a three-bullet summary of the chat.
 
-On desktop Chrome with Gemini Nano (Chrome 139+, `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` enabled), press **⬇ Run AI on this device** once to download the model; after that the badges switch to 🔒 on-device. Every other browser uses the cloud model automatically.
+On desktop Chrome where Chrome's built-in AI (Gemini Nano, Prompt API) is available, the card shows whether the model is ready; if it still needs downloading, press **⬇ Run AI on this device** once, and from then on the badges switch to 🔒 on-device. Every other browser uses the cloud model automatically.
 
 ## How the hybrid design works
 
@@ -41,7 +41,7 @@ Details that make it work:
 - **Structured output on both paths**: the JSON schema is passed as `responseConstraint` for Gemini Nano (`onDeviceParams.promptOptions`) and as `responseSchema` for the cloud model (`inCloudParams.generationConfig`).
 - **User-initiated download**: `initializeDeviceModel()` runs from the *Run AI on this device* button, with a progress display, as Chrome requires a user gesture.
 - **One session at a time**: requests are queued so the on-device model never runs two sessions at once; chat keeps working if the AI is busy or unavailable.
-- **App Check** (reCAPTCHA v3) protects the Gemini API calls; the Firebase web config in `src/config.js` is public by design.
+- **App Check** (reCAPTCHA v3) protects the Gemini API calls. The Firebase web config and reCAPTCHA site key are Worker variables, so the repo holds no project keys.
 
 The AI code is in [`web/ai.js`](web/ai.js); the UI wiring is the *SameFrame AI* section of [`web/app.js`](web/app.js).
 
@@ -68,8 +68,8 @@ browser (web/)                                  Cloudflare Worker (src/)
 ## Run it yourself
 
 1. Create a Firebase project, open **AI Logic** and enable the **Gemini Developer API**.
-2. Register a web app and copy its config into `CONFIG.ai.firebase` in `src/config.js`.
-3. Create a reCAPTCHA v3 key for your domain, register it in **App Check** for the web app, and put the site key in `CONFIG.ai.recaptchaSiteKey`.
+2. Register a web app and put its config (as a JSON string) in `vars.FIREBASE_WEB_CONFIG` in `wrangler.jsonc`.
+3. Create a reCAPTCHA v3 key for your domain, register it in **App Check** for the web app, and put the site key in `vars.RECAPTCHA_SITE_KEY`.
 4. Then:
 
 ```bash
