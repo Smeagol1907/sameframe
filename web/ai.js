@@ -8,7 +8,7 @@
 //     language Nano cannot write yet, or a chat too long for the small model).
 // Each result is labelled with where it ran, using response.inferenceSource.
 import { initializeApp } from "firebase/app";
-import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, Schema } from "firebase/ai";
 
 export const LANGS = [
@@ -120,7 +120,7 @@ export class SameFrameAI {
       const app = initializeApp(fb, "sameframe");
       if (cfg.recaptchaSiteKey) {
         initializeAppCheck(app, {
-          provider: new ReCaptchaV3Provider(cfg.recaptchaSiteKey),
+          provider: new ReCaptchaEnterpriseProvider(cfg.recaptchaSiteKey),
           isTokenAutoRefreshEnabled: true,
         });
       }
