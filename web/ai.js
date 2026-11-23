@@ -140,11 +140,20 @@ export class SameFrameAI {
       return this.device;
     }
     try {
-      const a = await LM.availability({
+      const opts = {
         expectedInputs: [{ type: "text", languages: ["en"] }],
         expectedOutputs: [{ type: "text", languages: ["en"] }],
-      });
+      };
+      const a = await LM.availability(opts);
       this.setDevice(a);
+      // Load Gemini Nano into memory once, so the first chat message does
+      // not wait for the cold start (about 10 s on a typical laptop).
+      if (a === "available" && this.ok && !this.warmed) {
+        this.warmed = true;
+        LM.create(opts)
+          .then((s) => s && s.destroy && s.destroy())
+          .catch(() => {});
+      }
     } catch {
       this.setDevice("unsupported");
     }
