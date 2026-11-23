@@ -1,0 +1,26 @@
+{
+  "name": "sameframe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Watch videos in sync with friends; on-device + cloud AI (Firebase AI Logic) translates the chat, hides spoilers and catches latecomers up.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && wrangler dev",
+    "deploy": "node scripts/build.mjs && wrangler deploy"
+  },
+  "dependencies": {
+    "@bitauth/libauth": "^3.1.0-next.2",
+    "@wizardconnect/core": "^0.2.11",
+    "@wizardconnect/dapp": "^0.2.8",
+    "firebase": "^13.4.0",
+    "qrcode-generator": "^1.4.4"
+  },
+  "devDependencies": {
+    "@wizardconnect/wallet": "^0.2.5",
+    "esbuild": "^0.24.0",
+    "wrangler": "^4.0.0",
+    "ws": "^8.23.0"
+  }
+}
