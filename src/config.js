@@ -14,7 +14,7 @@ export const CONFIG = {
       messagingSenderId: "",
       appId: "",
     },
-    // reCAPTCHA v3 site key registered for App Check.
+    // reCAPTCHA (Fraud Defense / Enterprise) site key registered for App Check.
     recaptchaSiteKey: "",
     // Cloud fallback model used by Firebase AI Logic hybrid inference.
     cloudModel: "gemini-3.5-flash-lite",
