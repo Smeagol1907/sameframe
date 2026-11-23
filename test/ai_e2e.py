@@ -43,6 +43,7 @@ FAKE_NANO = r"""
         const t = textOf(msgs);
         window.__nano.calls++;
         window.__nano.prompts.push(t.slice(0, 200));
+        window.__nano.last = t;
         const Q3 = '"'.repeat(3);
         const msg = (t.split("Message: " + Q3)[1] || "").split(Q3)[0];
         if (t.includes("protect viewers from spoilers")) {
@@ -172,16 +173,21 @@ with sync_playwright() as p:
     check("harmless message is not blurred", not any("fluffy" in s for s in spoilers), spoilers)
     note = b.text_content(".msg.spoiler .ai.spoil")
     check("spoiler label shows on-device", "on-device" in note and "Possible spoiler" in note, note)
+    b.click("#aiCatch")
+    b.wait_for_selector("#aiSummary .sumtext, #aiSummary .sumlist", timeout=10000)
+    last = b.evaluate("window.__nano.last")
+    check("catch-up leaves hidden spoilers out", "dies" not in last and "hidden by the spoiler shield" in last, last[-160:])
     b.click(".msg.spoiler .reveal")
     check("reveal unblurs", b.locator(".msg.spoiler").count() == 0)
 
     print("Catch-up")
     b.click("#aiCatch")
-    b.wait_for_selector("#aiSummary .sumtext", timeout=10000)
+    b.wait_for_selector("#aiSummary .sumtext, #aiSummary .sumlist", timeout=10000)
     s = b.text_content("#aiSummary")
     check("B catch-up on-device", "[nano]" in s and "on-device" in s, s)
+    check("revealed message is back in the catch-up", "dies" in b.evaluate("window.__nano.last"))
     a.click("#aiCatch")
-    a.wait_for_selector("#aiSummary .sumtext", timeout=10000)
+    a.wait_for_selector("#aiSummary .sumtext, #aiSummary .sumlist", timeout=10000)
     s2 = a.text_content("#aiSummary")
     check("A catch-up via cloud", "[cloud]" in s2 and "cloud" in s2, s2)
 
@@ -197,7 +203,7 @@ with sync_playwright() as p:
     b.uncheck("#aiSpoil")
     b.select_option("#aiLang", "")
     b.click("#aiCatch")
-    b.wait_for_function("document.querySelector('#aiSummary .sumtext') && document.querySelector('#aiSummary').textContent.includes('cloud')", timeout=15000)
+    b.wait_for_function("document.querySelector('#aiSummary .sumtext, #aiSummary .sumlist') && document.querySelector('#aiSummary').textContent.includes('cloud')", timeout=15000)
     s3 = b.text_content("#aiSummary")
     check("long catch-up used the cloud model", "[cloud]" in s3 and "long chat" in s3, s3)
     check("B called the cloud for it", len([c for c in cloud_calls if c == "Ben"]) > n_before)
