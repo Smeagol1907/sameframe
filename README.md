@@ -41,7 +41,7 @@ Details that make it work:
 - **Structured output on both paths**: the JSON schema is passed as `responseConstraint` for Gemini Nano (`onDeviceParams.promptOptions`) and as `responseSchema` for the cloud model (`inCloudParams.generationConfig`).
 - **User-initiated download**: `initializeDeviceModel()` runs from the *Run AI on this device* button, with a progress display, as Chrome requires a user gesture.
 - **One session at a time**: requests are queued so the on-device model never runs two sessions at once; chat keeps working if the AI is busy or unavailable.
-- **App Check** (reCAPTCHA v3) protects the Gemini API calls. The Firebase web config and reCAPTCHA site key are Worker variables, so the repo holds no project keys.
+- **App Check** (reCAPTCHA Enterprise / Fraud Defense provider) protects the Gemini API calls. The Firebase web config and reCAPTCHA site key are Worker variables, so the repo holds no project keys.
 
 The AI code is in [`web/ai.js`](web/ai.js); the UI wiring is the *SameFrame AI* section of [`web/app.js`](web/app.js).
 
@@ -69,7 +69,7 @@ browser (web/)                                  Cloudflare Worker (src/)
 
 1. Create a Firebase project, open **AI Logic** and enable the **Gemini Developer API**.
 2. Register a web app and put its config (as a JSON string) in `vars.FIREBASE_WEB_CONFIG` in `wrangler.jsonc`.
-3. Create a reCAPTCHA v3 key for your domain, register it in **App Check** for the web app, and put the site key in `vars.RECAPTCHA_SITE_KEY`.
+3. Create a reCAPTCHA key for your domain in the same Google Cloud project, register it in **App Check** for the web app with the **Fraud Defense (reCAPTCHA Enterprise)** provider, and put the site key in `vars.RECAPTCHA_SITE_KEY`.
 4. Then:
 
 ```bash
