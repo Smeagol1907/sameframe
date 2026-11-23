@@ -287,7 +287,8 @@ export class SameFrameAI {
       `A friend just joined a watch party of "${clip(ctx.title || "a video", 120)}"${ctx.pos ? ` at ${ctx.pos}` : ""}. ` +
       `Summarize the chat below for them in ${name}: at most 3 short bullet points, each starting with "• ", ` +
       `covering what people talked about and anything they should know (tips, plans, questions for them). ` +
-      `Only use what is in the chat. Do not reveal plot details of the video.\n\n` +
+      `Only use what is in the chat. Do not reveal plot details of the video. ` +
+      `Reply with the bullet points only: no introduction, no title, no markdown.\n\n` +
       `Chat:\n${long ? chat.slice(-60000) : chat}`;
     const m = this.model(long ? "catchup-long" : "catchup", {
       lang,

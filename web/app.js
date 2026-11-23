@@ -71,8 +71,19 @@ function timeStr(ms) {
 }
 
 // ---------- state ----------
-const baseCid = store("bchkino-cid") || (store("bchkino-cid", randomId()), store("bchkino-cid"));
-// ?viewer=2 lets one browser join the same room as a second viewer (handy for demos).
+// One viewer per browser tab: the id lives in sessionStorage, so a reload keeps it (and host rights)
+// but a second tab joins as a second viewer instead of replacing the first one.
+function tabCid() {
+  try {
+    let v = sessionStorage.getItem("sf-cid");
+    if (!v) sessionStorage.setItem("sf-cid", (v = randomId()));
+    return v;
+  } catch {
+    return randomId();
+  }
+}
+const baseCid = tabCid();
+// ?viewer=2 still works as an explicit second identity (used by the tests).
 const cid = baseCid + (qs.get("viewer") ? "-" + String(qs.get("viewer")).replace(/[^a-z0-9]/gi, "").slice(0, 8) : "");
 let myName = store("bchkino-name") || "";
 let ws = null;
@@ -394,9 +405,10 @@ function addChat(m, quiet) {
       }
     };
   list.appendChild(el);
-  chatLog.push({ name: m.name, text: m.text, at: m.at });
+  const entry = { name: m.name, text: m.text, at: m.at };
+  chatLog.push(entry);
   if (chatLog.length > 400) chatLog.splice(0, chatLog.length - 400);
-  if (m.cid !== cid) aiOnMessage(m, el, quiet);
+  if (m.cid !== cid) aiOnMessage(m, el, quiet, entry);
   if (!quiet && m.cid !== cid && document.hidden) document.title = "• " + document.title.replace(/^• /, "");
 }
 function scrollChat() {
@@ -784,26 +796,29 @@ function aiNote(el, cls, html) {
   n.innerHTML = html;
   return n;
 }
-function aiOnMessage(m, el, quiet) {
+function aiOnMessage(m, el, quiet, entry) {
   if (!sfai.ok || !m.text) return;
   // On join, only the last few history messages are processed.
   if (quiet && aiHistory > 0) {
     const idx = chatLog.length;
     if (idx < aiHistory - 8) return;
   }
-  if (aiSpoil) aiSpoilerCheck(m, el);
+  if (aiSpoil) aiSpoilerCheck(m, el, entry);
   if (aiLang) aiTranslate(m, el);
 }
-async function aiSpoilerCheck(m, el) {
+async function aiSpoilerCheck(m, el, entry) {
   el.classList.add("ai-checking");
   try {
     const r = await sfai.spoiler(m.text, videoCtx());
     el.classList.remove("ai-checking");
     if (r.spoiler) {
       el.classList.add("spoiler");
+      // Hidden messages also stay out of "What did I miss?" until the viewer reveals them.
+      if (entry) entry.spoiler = true;
       const n = aiNote(el, "spoil", `🙈 Possible spoiler${r.why ? `: ${esc(r.why)}` : ""} · <button class="linkbtn reveal">show</button> ${SRC_BADGE[r.src]}`);
       n.querySelector(".reveal").onclick = () => {
         el.classList.remove("spoiler");
+        if (entry) entry.spoiler = false;
         n.remove();
       };
     }
@@ -849,12 +864,23 @@ $("#aiSpoil").checked = aiSpoil;
 $("#aiSpoil").onchange = () => {
   aiSpoil = $("#aiSpoil").checked;
   store("sf-ai-spoil", aiSpoil ? "1" : "0");
-  if (!aiSpoil) for (const el of document.querySelectorAll("#chatList .spoiler")) el.classList.remove("spoiler");
+  if (!aiSpoil) {
+    for (const el of document.querySelectorAll("#chatList .spoiler")) el.classList.remove("spoiler");
+    for (const c of chatLog) c.spoiler = false;
+  }
 };
 $("#aiEnable").onclick = () => sfai.enableDevice().then(renderAiLangs);
+// Models sometimes add an intro line or **markdown**; show just the bullet points.
+function summaryHtml(text) {
+  const inline = (t) => esc(t.replace(/\*\*(.+?)\*\*/g, "\u0001$1\u0002").replace(/\*\*/g, "")).replace(/\u0001/g, "<b>").replace(/\u0002/g, "</b>");
+  const lines = String(text || "").split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const bullets = lines.filter((l) => /^([•*\-–]|\d+[.)])\s+/.test(l)).map((l) => l.replace(/^([•*\-–]|\d+[.)])\s+/, ""));
+  if (!bullets.length) return `<div class="sumtext">${inline(lines.join("\n"))}</div>`;
+  return `<ul class="sumlist">${bullets.map((b) => `<li>${inline(b)}</li>`).join("")}</ul>`;
+}
 $("#aiCatch").onclick = async () => {
   const box = $("#aiSummary");
-  const lines = chatLog.slice(-200).map((c) => `${c.name}: ${c.text}`);
+  const lines = chatLog.slice(-200).map((c) => `${c.name}: ${c.spoiler ? "(a message hidden by the spoiler shield)" : c.text}`);
   box.hidden = false;
   if (!lines.length) {
     box.innerHTML = `<div class="small">Nothing to catch up on yet: the chat is empty.</div>`;
@@ -863,7 +889,7 @@ $("#aiCatch").onclick = async () => {
   box.innerHTML = `<div class="small">✨ Reading ${lines.length} messages…</div>`;
   try {
     const r = await sfai.catchUp(lines, videoCtx(), aiLang || "en");
-    box.innerHTML = `<div class="sumhead"><b>What you missed</b> ${SRC_BADGE[r.src]}${r.long ? ` <span class="small">long chat, sent to the cloud model</span>` : ""}<button class="x" title="Close">×</button></div><div class="sumtext">${esc(r.text)}</div>`;
+    box.innerHTML = `<div class="sumhead"><b>What you missed</b> ${SRC_BADGE[r.src]}${r.long ? ` <span class="small">long chat, sent to the cloud model</span>` : ""}<button class="x" title="Close">×</button></div>${summaryHtml(r.text)}`;
     box.querySelector(".x").onclick = () => (box.hidden = true);
   } catch (e) {
     box.innerHTML = `<div class="small">Could not summarize right now.</div>`;
