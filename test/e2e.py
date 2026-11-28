@@ -103,6 +103,11 @@ try:
         check("landing has GitHub link", "github.com" in A.inner_html(".blaze"))
         A.goto(BASE + "/deck")
         check("deck has 6 slides", A.locator(".slide").count() == 6)
+        A.goto(BASE + "/disclaimer")
+        t = A.inner_text("body")
+        check("disclaimer page covers videos and payments", "nothing to do with it" in t and "not a party to any transfer" in t)
+        A.goto(BASE + "/")
+        check("landing links the disclaimer", A.locator(".foot a[href='/disclaimer']").count() == 1)
 
         print("join + video")
         join(A, "Host")
@@ -159,14 +164,56 @@ try:
 
         print("chat")
         A.fill("#chatInput", "hello from host")
-        A.click("#chatForm button")
+        A.click("#chatForm .btn")
         check("B sees chat", wait_for(lambda: "hello from host" in B.inner_text("#chatList")))
         B.fill("#chatInput", "oops typo")
-        B.click("#chatForm button")
+        B.click("#chatForm .btn")
         wait_for(lambda: "oops typo" in A.inner_text("#chatList"))
         B.locator(".msg.mine .del").last.click()
         B.locator(".msg.mine .del").last.click()
         check("deleted msg gone for A", wait_for(lambda: "oops typo" not in A.inner_text("#chatList")))
+
+        print("chat: emoji panel, jumbo emoji, grouping")
+        B.click("#emojiBtn")
+        check("emoji panel opens", B.is_visible("#emojiPanel"))
+        check("emoji panel has 1500+ emoji", B.locator("#emojiGrid .em").count() > 1500, B.locator("#emojiGrid .em").count())
+        B.fill("#emojiSearch", "popcorn")
+        B.locator("#emojiGrid .em").first.click()
+        check("emoji inserted into the message", "🍿" in B.input_value("#chatInput"), B.input_value("#chatInput"))
+        B.keyboard.press("Escape")
+        check("emoji panel closes on Escape", not B.is_visible("#emojiPanel"))
+        B.click("#chatForm .btn")
+        check("emoji-only message shows big", wait_for(lambda: A.locator(".msg.jumbo").count() >= 1))
+        A.fill("#chatInput", "first line")
+        A.click("#chatForm .btn")
+        time.sleep(0.4)
+        A.fill("#chatInput", "second line")
+        A.click("#chatForm .btn")
+        check("messages from the same person are grouped", wait_for(lambda: B.locator(".msg.cont").count() >= 1))
+        check("own messages sit on the right", A.evaluate("() => getComputedStyle(document.querySelector('.msg.mine')).alignSelf") == "flex-end")
+        w = A.evaluate("() => document.querySelector('.side').getBoundingClientRect().width")
+        check("chat panel is wider than before (>= 380px)", w >= 380, w)
+        A.click("#bigChat")
+        w2 = A.evaluate("() => document.querySelector('.side').getBoundingClientRect().width")
+        check("bigger chat button widens the panel", w2 > w + 60, f"{w} -> {w2}")
+        A.click("#bigChat")
+
+        print("only the host picks the video")
+        check("guest has no Change video button", not B.is_visible("#changeVideo"))
+        check("guest sees the host lock", B.is_visible(".hostLock"))
+        check("host still has Change video", A.is_visible("#changeVideo"))
+        res = B.evaluate("""() => new Promise(res => {
+          const w = new WebSocket(location.origin.replace('http', 'ws') + '/ws/' + document.body.dataset.room + '?cid=intruder1&name=Intruder');
+          w.onmessage = (e) => {
+            const d = JSON.parse(e.data);
+            if (d.t === 'welcome') w.send(JSON.stringify({ t: 'video', url: 'https://example.com/x.mp4', title: 'X' }));
+            if (d.t === 'error') { res(d.text); w.close(); }
+          };
+          setTimeout(() => { res('timeout'); w.close(); }, 5000);
+        })""")
+        check("server rejects a video change from a guest", "Only the host" in res, res)
+        time.sleep(0.6)
+        check("video unchanged for everyone", vstate(A)["src"] == VIDEO and vstate(B)["src"] == VIDEO)
 
         print("host payout via WizardConnect")
         check("tip card off before payout", B.evaluate("() => document.querySelector('#tipCard').classList.contains('off')"))
@@ -330,6 +377,15 @@ try:
         B.click("#joinForm button")
         ok = wait_for(lambda: B.evaluate("() => window.__bchkino.wallet.state") == "connected", 15)
         check("wallet resumes after reload", ok == True or ok == "connected", str(ok))
+
+        print("host hand-over")
+        chip = A.locator("#members .who", has_text="Guest").locator(".mkhost")
+        chip.click()
+        chip.click()
+        check("B becomes host", wait_for(lambda: B.evaluate("() => document.body.classList.contains('is-owner')")))
+        check("A is no longer host", wait_for(lambda: not A.evaluate("() => document.body.classList.contains('is-owner')")))
+        check("A loses Change video", wait_for(lambda: not A.is_visible("#changeVideo")))
+        check("B gets Change video", B.is_visible("#changeVideo"))
 
         check("no page errors", not errs, "\n".join(errs[:5]))
         A.screenshot(path=f"{TMP}/host.png")
