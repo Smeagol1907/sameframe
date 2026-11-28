@@ -5,6 +5,7 @@ import { VideoSync } from "./sync.js";
 import { parseEmbed, describeEmbed, embedKey, createEmbed, isHls, attachHls } from "./embeds.js";
 import { Electrum, DEFAULT_SERVERS } from "./electrum.js";
 import { WizardWallet } from "./wallet.js";
+import { setupEmojiPanel } from "./emoji.js";
 import {
   satsToBch,
   bchToSats,
@@ -189,12 +190,12 @@ function onMessage(d) {
       aiHistory = (d.chat || []).length;
       for (const m of d.chat || []) addChat(m, true);
       aiHistory = 0;
-      scrollChat();
+      renderOwner();
       if (d.video) loadVideo(d.video, d.state);
       else if (isOwner()) chooseVideo(SAMPLES[0]);
-      else showPicker(true);
+      else showWaiting(true);
       renderTotal();
-      renderOwner();
+      scrollChat(true);
       return;
     case "members":
       members = d.members || [];
@@ -212,13 +213,19 @@ function onMessage(d) {
       loadVideo(d.video, null);
       if (d.by !== cid) toast(`${d.name} picked “${d.video.title}”`);
       return;
+    case "owner":
+      owner = d.owner;
+      renderOwner();
+      renderMembers();
+      toast(d.owner === cid ? `${d.by} made you the host. You now pick the video.` : `${d.name} is now the host`);
+      return;
     case "payout":
       setPayout(d.payout || "");
       toast(d.payout ? `Tips now go to ${shortAddress(d.payout)}` : "Tipping is off");
       return;
     case "chat":
       addChat(d.msg);
-      scrollChat();
+      scrollChat(d.msg.cid === cid);
       return;
     case "tip":
       tipSats = d.tipSats || tipSats + d.tip.sats;
@@ -229,7 +236,13 @@ function onMessage(d) {
       return;
     case "chatDeleted": {
       const el = document.getElementById("m-" + d.id);
-      if (el) el.remove();
+      if (el) {
+        // Keep the sender's name on the next bubble of the same group.
+        const next = el.nextElementSibling;
+        if (next && !el.classList.contains("cont") && next.classList.contains("cont") && next.dataset.cid === el.dataset.cid)
+          next.classList.remove("cont");
+        el.remove();
+      }
       return;
     }
     case "react":
@@ -268,6 +281,7 @@ function loadVideo(v, state) {
   const seq = ++loadSeq;
   $("#videoTitle").textContent = v.title || "Video";
   showPicker(false);
+  showWaiting(false);
   const ref = parseEmbed(v.url);
   const initWhenReady = (media) =>
     media.addEventListener(
@@ -351,25 +365,47 @@ function loadVideo(v, state) {
 
 video.addEventListener("error", () => {
   if (!video.getAttribute("src") || video.hidden) return;
+  if (!isOwner()) return toast("This video can't be played here. Ask the host to pick another one.", 6000);
   showPicker(true);
   toast("This link can't be played here. Use a YouTube, Vimeo, VK Video or Twitch link, or a direct video file (.mp4, .webm, .m3u8).", 7000);
 });
 function chooseVideo(v) {
+  if (!isOwner()) return toast("Only the host can change the video.");
   send({ t: "video", url: v.url, title: v.title });
 }
+// Only the host ever sees the video picker.
 function showPicker(open) {
-  $("#picker").classList.toggle("open", open);
+  $("#picker").classList.toggle("open", !!open && isOwner());
+  if (open && !isOwner()) toast("This video can't be played here. Ask the host to pick another one.", 6000);
+}
+function showWaiting(on) {
+  $("#waiting").hidden = !on;
 }
 
 // ---------- members / header ----------
 function renderMembers() {
   $("#members").innerHTML = members
-    .map((m) => `<span class="who${m.cid === owner ? " host" : ""}">${esc(m.name)}${m.cid === owner ? " · host" : ""}</span>`)
+    .map((m) => {
+      const host = m.cid === owner;
+      const give = isOwner() && !host ? ` <button class="mkhost" data-cid="${esc(m.cid)}" title="Make ${esc(m.name)} the host">make host</button>` : "";
+      return `<span class="who${host ? " host" : ""}">${host ? "👑 " : ""}${esc(m.name)}${host ? " · host" : ""}${give}</span>`;
+    })
     .join("");
   $("#count").textContent = String(members.length);
+  for (const b of $("#members").querySelectorAll(".mkhost"))
+    b.onclick = () => {
+      if (b.dataset.armed) return send({ t: "host", cid: b.dataset.cid });
+      b.dataset.armed = "1";
+      b.textContent = "sure?";
+      setTimeout(() => {
+        delete b.dataset.armed;
+        b.textContent = "make host";
+      }, 3000);
+    };
 }
 function renderOwner() {
   document.body.classList.toggle("is-owner", isOwner());
+  if (!isOwner()) $("#picker").classList.remove("open");
 }
 
 // ---------- chat ----------
@@ -387,10 +423,14 @@ function addChat(m, quiet) {
     verifyTip(m, el.querySelector(".verify"));
     return;
   }
-  el.className = "msg" + (m.cid === cid ? " mine" : "");
-  el.innerHTML = `<div class="meta"><b>${esc(m.name)}</b> <span>${timeStr(m.at)}</span>${
-    m.cid === cid ? ` <button class="del" title="Delete for everyone">delete</button>` : ""
-  }</div><div class="text">${esc(m.text)}</div>`;
+  const prev = list.lastElementChild;
+  const cont = prev && prev.dataset.cid === m.cid && !prev.classList.contains("tip") && m.at - Number(prev.dataset.at || 0) < 3 * 60 * 1000;
+  el.className = "msg" + (m.cid === cid ? " mine" : "") + (cont ? " cont" : "") + (isJumbo(m.text) ? " jumbo" : "");
+  el.dataset.cid = m.cid;
+  el.dataset.at = m.at;
+  el.innerHTML = `<div class="meta"><b style="color:${nameColor(m.cid || m.name)}">${esc(m.name)}</b></div><div class="text">${linkify(esc(m.text))}</div><div class="mfoot">${
+    m.cid === cid ? `<button class="del" title="Delete for everyone">delete</button>` : ""
+  }<span class="time">${timeStr(m.at)}</span></div>`;
   const del = el.querySelector(".del");
   if (del)
     del.onclick = () => {
@@ -405,15 +445,44 @@ function addChat(m, quiet) {
       }
     };
   list.appendChild(el);
+  if (!quiet && m.cid !== cid && document.hidden) document.title = "• " + document.title.replace(/^• /, "");
   const entry = { name: m.name, text: m.text, at: m.at };
   chatLog.push(entry);
   if (chatLog.length > 400) chatLog.splice(0, chatLog.length - 400);
   if (m.cid !== cid) aiOnMessage(m, el, quiet, entry);
-  if (!quiet && m.cid !== cid && document.hidden) document.title = "• " + document.title.replace(/^• /, "");
 }
-function scrollChat() {
+// Follow new messages only when the reader is already at the bottom.
+function nearBottom() {
+  const l = $("#chatList");
+  return l.scrollHeight - l.scrollTop - l.clientHeight < 90;
+}
+function scrollChat(force) {
   const list = $("#chatList");
-  list.scrollTop = list.scrollHeight;
+  if (force || nearBottom()) {
+    list.scrollTop = list.scrollHeight;
+    $("#newMsgs").hidden = true;
+  } else $("#newMsgs").hidden = false;
+}
+$("#chatList").addEventListener("scroll", () => {
+  if (nearBottom()) $("#newMsgs").hidden = true;
+});
+$("#newMsgs").onclick = () => scrollChat(true);
+
+function nameColor(key) {
+  let h = 0;
+  for (const ch of String(key)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return `hsl(${h % 360} 70% 68%)`;
+}
+function linkify(escaped) {
+  return escaped.replace(/\bhttps?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener nofollow ugc">${u}</a>`);
+}
+// One to three emoji and nothing else: show them big, like messaging apps do.
+const seg = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+function isJumbo(text) {
+  const t = String(text || "").replace(/\s+/g, "");
+  if (!t || !/^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f)+$/u.test(t) || /^[\d#*]+$/.test(t)) return false;
+  const n = seg ? [...seg.segment(t)].length : [...t].length;
+  return n <= 3;
 }
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) document.title = document.title.replace(/^• /, "");
@@ -426,6 +495,22 @@ $("#chatForm").addEventListener("submit", (e) => {
   send({ t: "chat", text });
   i.value = "";
 });
+const emojiPanel = setupEmojiPanel({
+  panel: $("#emojiPanel"),
+  button: $("#emojiBtn"),
+  input: $("#chatInput"),
+  tabs: $("#emojiTabs"),
+  search: $("#emojiSearch"),
+  grid: $("#emojiGrid"),
+});
+function setBigChat(on) {
+  document.body.classList.toggle("big-chat", on);
+  $("#bigChat").textContent = on ? "⤡ Smaller" : "⤢ Bigger";
+  store("sf-bigchat", on ? "1" : "0");
+  scrollChat(true);
+}
+$("#bigChat").onclick = () => setBigChat(!document.body.classList.contains("big-chat"));
+if (store("sf-bigchat") === "1") setBigChat(true);
 
 // ---------- reactions ----------
 for (const b of document.querySelectorAll("[data-react]")) {
@@ -787,13 +872,16 @@ async function renderAiLangs() {
   $("#aiLang").innerHTML = opts.join("");
 }
 function aiNote(el, cls, html) {
+  // A note makes the bubble taller: stay pinned to the newest message if the reader was there.
+  const stick = nearBottom();
   let n = el.querySelector("." + cls);
   if (!n) {
     n = document.createElement("div");
     n.className = "ai " + cls;
-    el.appendChild(n);
+    el.insertBefore(n, el.querySelector(".mfoot")); // above the time line of the bubble
   }
   n.innerHTML = html;
+  if (stick) scrollChat(true);
   return n;
 }
 function aiOnMessage(m, el, quiet, entry) {
@@ -973,7 +1061,6 @@ $("#nameInput").focus();
 
 // Exposed for tests.
 window.__bchkino = {
-  ai: sfai,
   get sync() {
     return sync;
   },
@@ -985,6 +1072,11 @@ window.__bchkino = {
   },
   wallet,
   electrum,
+  ai: sfai,
+  emojiPanel,
+  get owner() {
+    return owner;
+  },
   get state() {
     return sync.state;
   },
