@@ -49,6 +49,15 @@ The AI code is in [`web/ai.js`](web/ai.js); the UI wiring is the *SameFrame AI* 
 
 The whole project was written in November 2026, inside the #BuildHybridAI submission period. The watch-together core (sync engine, rooms, embeds) was first shown at BCH BLAZE 2026 as "BCH Kino". For #BuildHybridAI I added the complete AI layer: Firebase AI Logic hybrid inference, chat translation, the spoiler shield, catch-up summaries, on-device status and download flow, App Check, the new UI and an end-to-end test that exercises both the on-device and the cloud path.
 
+Later in the period I added:
+
+- **Spoiler-safe catch-ups**: messages the spoiler shield has hidden are left out of "What did I miss?" until the viewer reveals them.
+- **Host-only video**: only the room's host can change what plays (enforced by the server), and the host can hand the room over to someone else.
+- **A chat you can read**: bigger message bubbles, a wide chat mode, a "new messages" jump button and a full emoji panel with search.
+- **A [disclaimer](https://sameframe.privkinosu.workers.dev/disclaimer)**: SameFrame does not pick or host videos, never touches tips, and AI output can be wrong; the badges show when text went to the cloud.
+
+Demo video: https://youtu.be/SbitlV2zLvc
+
 ## Architecture
 
 ```
