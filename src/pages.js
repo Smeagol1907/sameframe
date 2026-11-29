@@ -34,7 +34,7 @@ export function banner() {
   return `<div class="blaze">
   <b>✨ #BuildHybridAI 2026</b>
   <span>Hybrid AI with Firebase AI Logic: Gemini Nano on your device, Gemini in the cloud</span>
-  <a href="${esc(CONFIG.githubUrl)}" target="_blank" rel="noopener">💻 Source code (GitHub)</a>
+  <a href="/source">💻 Source code</a>
 </div>`;
 }
 

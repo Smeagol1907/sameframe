@@ -7,6 +7,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { APP_JS, APP_CSS } from "./client_bundle.js";
 import { landingPage, roomPage, deckPage, notFoundPage, disclaimerPage } from "./pages.js";
+import { handleSource } from "./source.js";
 import { CONFIG } from "./config.js";
 
 // Firebase web config and reCAPTCHA site key come from Worker variables
@@ -100,6 +101,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    const source = handleSource(url);
+    if (source) return source;
 
     if (path === "/" || path === "/index.html") return html(landingPage(url.origin));
     if (path === "/deck" || path === "/deck/") return html(deckPage(url.origin));
