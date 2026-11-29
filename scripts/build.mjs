@@ -24,3 +24,9 @@ const out =
 const file = "src/client_bundle.js";
 if (!existsSync(file) || readFileSync(file, "utf8") !== out) writeFileSync(file, out);
 console.log(`app.js ${(js.length / 1024).toFixed(1)} KB, app.css ${(css.length / 1024).toFixed(1)} KB`);
+
+// src/source_bundle.js feeds the /source pages and is made by scripts/make-source.py.
+// A fresh clone gets an empty one so the Worker still builds.
+const sb = "src/source_bundle.js";
+if (!existsSync(sb))
+  writeFileSync(sb, 'export const SOURCE = {"name":"","title":"","github":"","gitlab":"","note":"","date":"","files":[],"zip":"","git":{}};\n');
