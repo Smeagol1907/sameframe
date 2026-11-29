@@ -100,7 +100,7 @@ try:
         print("landing")
         A.goto(BASE + "/")
         check("landing has top banner", A.locator(".blaze").count() == 1)
-        check("landing has GitHub link", "github.com" in A.inner_html(".blaze"))
+        check("landing has source code link", 'href="/source"' in A.inner_html(".blaze"))
         A.goto(BASE + "/deck")
         check("deck has 6 slides", A.locator(".slide").count() == 6)
         A.goto(BASE + "/disclaimer")
